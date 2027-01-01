@@ -46,8 +46,19 @@ def nn(t,e):
         g=jnp.concatenate([jnp.broadcast_to(h[:,None,None],(n,6,6,6,H)),jnp.broadcast_to(h[:,:,None,None],(n,6,6,6,H)),jnp.broadcast_to(h[:,None,:,None],(n,6,6,6,H))],-1)
         l3=jax.nn.log_softmax(jnp.where(E1[None,:,None,:]|E1[None,None,:,:],-1e9,L(p['q'][1],jax.nn.relu(L(p['q'][0],g)))[...,0]),-1)
         return l1[:,ia]+l2[:,ia,ib]+l3[:,ia,ib,ic]
-    loss=lambda p,x,y,k:-lp(p,x,k)[jnp.arange(len(y)),y].mean()
-    opt=optax.adamw(1e-3,weight_decay=1e-3);f=jax.jit(lambda p,x:lp(p,x))
+    IJ=jnp.array(IA)
+    def lo(p,x,y,key=None):   # lp の正解の組み合わせだけを計算する(値は lp と同じ。学習を速くするため)
+        dr=lambda h,k:h if key is None else h*jax.random.bernoulli(jax.random.fold_in(key,k),.8,h.shape)/.8
+        h=dr(jax.nn.relu(L(p['a'],x)),0);h=dr(jax.nn.relu(L(p['b'],jnp.concatenate([h,jnp.broadcast_to(h.mean(1,keepdims=True),h.shape)],-1))),1);n=x.shape[0];r=jnp.arange(n)
+        A,B_,C_=IJ[y].T;ha=jnp.broadcast_to(h[r,A][:,None],h.shape);hb=jnp.broadcast_to(h[r,B_][:,None],h.shape);e=jnp.eye(6,dtype=bool)
+        l1=jax.nn.log_softmax(L(p['o1'],h)[...,0])
+        l2=jax.nn.log_softmax(jnp.where(e[A],-1e9,L(p['o2'],jax.nn.relu(L(p['p'],jnp.concatenate([h,ha],-1))))[...,0]),-1)
+        l3=jax.nn.log_softmax(jnp.where(e[A]|e[B_],-1e9,L(p['q'][1],jax.nn.relu(L(p['q'][0],jnp.concatenate([h,ha,hb],-1))))[...,0]),-1)
+        return l1[r,A]+l2[r,B_]+l3[r,C_]
+    loss=lambda p,x,y,k:-lo(p,x,y,k).mean()
+    _p=init(jax.random.PRNGKey(9));_x=X[ta[:200]];_y=TI[ta[:200]];_k=jax.random.PRNGKey(3)
+    for kk in(None,_k):assert np.abs(np.asarray(lp(_p,_x,kk)[np.arange(200),_y]-lo(_p,_x,_y,kk))).max()<1e-4
+    opt=optax.adamw(1e-3,weight_decay=1e-3);f=jax.jit(lambda p,x:lp(p,x));fo=jax.jit(lambda p,x,y:lo(p,x,y))
     @jax.jit
     def step(p,s,x,y,k):g=jax.grad(loss)(p,x,y,k);u,s=opt.update(g,s,p);return optax.apply_updates(p,u),s
     pr=lambda p,i:np.concatenate([np.asarray(f(p,X[j])) for j in np.array_split(i,max(1,len(i)//1000))]);out=0
@@ -56,7 +67,7 @@ def nn(t,e):
         for ep in range(40):
             z=r.permutation(ta)
             for j in range(0,len(z)-255,256):c+=1;y=z[j:j+256];p,s=step(p,s,X[y],TI[y],jax.random.PRNGKey(c+10**6*sd_))
-            v=-pr(p,tv)[np.arange(len(tv)),TI[tv]].mean()
+            v=-np.concatenate([np.asarray(fo(p,X[j],TI[j])) for j in np.array_split(tv,max(1,len(tv)//1000))]).mean()
             if v<best[0]-1e-5:best=(v,p);bad=0
             else:bad+=1
             if bad>=4:break
