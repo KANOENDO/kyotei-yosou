@@ -94,6 +94,7 @@ def probs(D, M, ymd, jcd, boats, before=None):
     conf = '高' if p1[hon] >= 0.65 else '中' if p1[hon] >= 0.45 else '低'
     return {'p1': {str(w): round(p1[w], 4) for w in wk}, '本命': hon, '対抗': tai, '自信度': conf, '展示込み': full,
             'コース': {str(b['枠']): cs.get(b['枠'], b['枠']) for b in boats},
+            '複勝率': {str(w): round(sum(p for k, p in tri.items() if str(w) in (k[0], k[2])), 4) for w in wk},
             'top': sorted(tri.items(), key=lambda x: -x[1])[:20]}
 
 def provisional(top):
@@ -209,6 +210,14 @@ def final(ymd, r, apply, out):
         if hit:
             with open(p, 'w', newline='', encoding='utf-8-sig') as f: csv.writer(f, lineterminator='\n').writerows(rows)
         print('- kyotei_log.csv: ' + ('更新済み' if hit else '該当する未確定行なし(更新せず)'))
+        try:   # 単勝・複勝の比較記録。本番の記録を済ませた後に行い、失敗しても本番に影響しない
+            tf = shadow.parse_tf(get('oddstf', r, jcd, ymd))
+            print('- ' + shadow.record_tf(pj['date'], pj['venue'], r, pr['p1'], pr['複勝率'], tf, pr['展示込み'], now))
+            f = os.path.join(out, 'odds', f'{ymd}_{jcd}_{r:02d}.json')
+            if tf and os.path.exists(f):
+                d = json.load(open(f, encoding='utf-8')); d['oddstf'] = tf; d['複勝率'] = pr['複勝率']
+                json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
+        except Exception as e: print(f'- 比較用ルール(単勝・複勝): 記録失敗({e})')
 
 def wait(ymd, r, before, out, cap=540):
     pj = json.load(open(os.path.join(out, f'pred_{ymd}.json'), encoding='utf-8'))
