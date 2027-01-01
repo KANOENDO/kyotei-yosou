@@ -34,6 +34,9 @@
 - `fetch3.py` 単勝・複勝の締切時オッズの取得 / `judge_tf.py` 判定(結果は `results/judge_tf.txt`) / `oddstf_final.jsonl.gz` 取得済みオッズ / `live_tf.py` 締切前の動きの記録
 - `abl.py`・`abl_rep.py` 材料を1つずつ外して学習し直したときの精度の変化(学習=〜2026年8月、検証=9〜12月の18,212レース。結果は `results/ablation.txt`)
 - `xpool.py` 3連単の締切時オッズから逆算した確率で単勝・複勝の割安を選ぶ検証(407レース・少数の参考値。モデルに確率10%以上の目があるレースに偏っている。締切時オッズで選んでいるため本番で再現できる数字ではない。結果は `results/xpool.txt`)
+- `benter_win.py` 単勝: 市場の確率とモデルの確率を混ぜ、割安度(確率×オッズ)のしきい値ごとの回収率を比較(3,979レース・締切時オッズ。結果は `results/benter_win.txt`)。しきい値を上げるほど高くなるが、締切後に分かるオッズで選んだ値
+- `lab.py` 単勝・複勝のオッズ帯ごとの回収率(結果は `results/win_odds_bands.txt`)。単勝の大穴(76.5倍以上)は182%だが的中7本で、最高3本を除くと66%
+- `fetch5b.py`・`ex2.py` 2連単・2連複の締切時オッズ300レースの取得と、3連単オッズから割安を選ぶ検証(取得中)
 - `npts.py` 3連単の点数・確率のしきい値ごとの回収率(結果は `results/n_points.txt`)
 - `ml_importance.py` ランダムフォレスト・ニューラルネットの1着予想で効いている材料(結果は `results/ml_importance.txt`)
 - `wakuf.py`・`wk.py`・`wk_rep.py` 同じ枠の直近10走の検証(結果は `results/same_lane_last10.txt`)
