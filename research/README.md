@@ -30,6 +30,7 @@
 - `odds_final.csv.gz` 取得済みの締切時オッズ(120通り) / `model_v2_1y_candidate.json` 1年分で学習した重みの候補
 - `judge.py` 割安な目の最終判定(結果は `results/judge_new.txt`)
 - `fetch3.py` 単勝・複勝の締切時オッズの取得 / `judge_tf.py` 判定(結果は `results/judge_tf.txt`) / `oddstf_final.jsonl.gz` 取得済みオッズ / `live_tf.py` 締切前の動きの記録
+- `abl.py`・`abl_rep.py` 材料を1つずつ外して学習し直したときの精度の変化(学習=〜2026年8月、検証=9〜12月の18,212レース。結果は `results/ablation.txt`)
 - `ml_importance.py` ランダムフォレスト・ニューラルネットの1着予想で効いている材料(結果は `results/ml_importance.txt`)
 - `wakuf.py`・`wk.py`・`wk_rep.py` 同じ枠の直近10走の検証(結果は `results/same_lane_last10.txt`)
 - `fetch4.py` 過去のスタート展示・一周タイム等の取得(無作為5,000レース、2秒に1件。取得元はBOATCAST) / `pack.py` 元データのまとめ(選手名は除く)
