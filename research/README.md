@@ -30,6 +30,7 @@
 - `odds_final.csv.gz` 取得済みの締切時オッズ(120通り) / `model_v2_1y_candidate.json` 1年分で学習した重みの候補
 - `judge.py` 割安な目の最終判定(結果は `results/judge_new.txt`)
 - `fetch3.py` 単勝・複勝の締切時オッズの取得 / `judge_tf.py` 判定(結果は `results/judge_tf.txt`) / `oddstf_final.jsonl.gz` 取得済みオッズ / `live_tf.py` 締切前の動きの記録
+- `ml_importance.py` ランダムフォレスト・ニューラルネットの1着予想で効いている材料(結果は `results/ml_importance.txt`)
 - `wakuf.py`・`wk.py`・`wk_rep.py` 同じ枠の直近10走の検証(結果は `results/same_lane_last10.txt`)
 - `fetch4.py` 過去のスタート展示・一周タイム等の取得(無作為5,000レース、2秒に1件。取得元はBOATCAST) / `pack.py` 元データのまとめ(選手名は除く)
 - `tenji_boatcast.jsonl.gz` 取得済みのスタート展示(`stt`: コース,艇番,平均ST,展示ST,F,ほか)と一周・まわり足・直線(`oriten`: 艇番,各タイム。項目名は `items`、江戸川は計測なし)。取得中で、随時追加
