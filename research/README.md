@@ -33,13 +33,13 @@
 - `judge.py` 割安な目の最終判定(結果は `results/judge_new.txt`)
 - `fetch3.py` 単勝・複勝の締切時オッズの取得 / `judge_tf.py` 判定(結果は `results/judge_tf.txt`) / `oddstf_final.jsonl.gz` 取得済みオッズ / `live_tf.py` 締切前の動きの記録
 - `abl.py`・`abl_rep.py` 材料を1つずつ外して学習し直したときの精度の変化(学習=〜2026年8月、検証=9〜12月の18,212レース。結果は `results/ablation.txt`)
-- `xpool.py` 3連単の締切時オッズから逆算した確率で単勝・複勝の割安を選ぶ検証(407レース・少数の参考値。締切時オッズで選んでいるため本番で再現できる数字ではない。結果は `results/xpool.txt`)
+- `xpool.py` 3連単の締切時オッズから逆算した確率で単勝・複勝の割安を選ぶ検証(407レース・少数の参考値。モデルに確率10%以上の目があるレースに偏っている。締切時オッズで選んでいるため本番で再現できる数字ではない。結果は `results/xpool.txt`)
 - `npts.py` 3連単の点数・確率のしきい値ごとの回収率(結果は `results/n_points.txt`)
 - `ml_importance.py` ランダムフォレスト・ニューラルネットの1着予想で効いている材料(結果は `results/ml_importance.txt`)
 - `wakuf.py`・`wk.py`・`wk_rep.py` 同じ枠の直近10走の検証(結果は `results/same_lane_last10.txt`)
 - `fetch4.py` 過去のスタート展示・一周タイム等の取得(無作為5,000レース、2秒に1件。取得元はBOATCAST) / `pack.py` 元データのまとめ(選手名は除く)
 - `tenji_boatcast.jsonl.gz` 取得済みのスタート展示(`stt`: コース,艇番,平均ST,展示ST,F,ほか)と一周・まわり足・直線(`oriten`: 艇番,各タイム。項目名は `items`、江戸川は計測なし)。取得中で、随時追加
 - `odds_live.jsonl.gz` 単勝・複勝の締切前オッズ(`key` は 日付_場_R_締切何分前、-8は締切後) / `live_an.py` その集計
-- `live_rec.py`・`live_rec.sh` 締切3分前・1分前・締切後の単勝・複勝オッズの記録(2027-01-02〜15、1日3回、無作為に最大72レース/日。判定方法はスクリプト冒頭に固定) / `live/` その記録
+- `live_rec.py`・`live_rec.sh` 締切3分前・1分前・締切後の単勝・複勝・3連単オッズの記録(2027-01-02〜15、1日3回、無作為に最大72レース/日。判定方法はスクリプト冒頭に固定) / `live/` その記録
 - `results/` 出力結果
 - 作業場所は `/tmp/kyotei_research/` を前提にしている(ファン手帳は `fan/`、Kファイルは `K/`、データ作成先は `Y/K/`)。
