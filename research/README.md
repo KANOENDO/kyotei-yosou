@@ -17,6 +17,7 @@
 
 ## ファイル
 - `fk.py` Kファイルの取得 / `ybuild2.py` データ作成 / `wf.py`・`wfn.py` 月ごとの学習と予想 / `ys.py`・`nev.py` ルールの判定
+- `bt.py`・`bt2.py` 全7券種の比較(結果は `results/bettypes_*.txt`)
 - `fetch2.py` 過去の締切時オッズの取得 / `od*.py` オッズを使う検証 / `newf.py`・`ft.py` 風向き・決まり手の検証
 - `odds_final.csv.gz` 取得済みの締切時オッズ(120通り) / `model_v2_1y_candidate.json` 1年分で学習した重みの候補
 - `results/` 出力結果
