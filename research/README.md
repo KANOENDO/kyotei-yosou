@@ -28,5 +28,8 @@
 - `judge.py` 割安な目の最終判定(結果は `results/judge_new.txt`)
 - `fetch3.py` 単勝・複勝の締切時オッズの取得 / `judge_tf.py` 判定(結果は `results/judge_tf.txt`) / `oddstf_final.jsonl.gz` 取得済みオッズ / `live_tf.py` 締切前の動きの記録
 - `wakuf.py`・`wk.py`・`wk_rep.py` 同じ枠の直近10走の検証(結果は `results/same_lane_last10.txt`)
+- `fetch4.py` 過去のスタート展示・一周タイム等の取得(無作為5,000レース、2秒に1件。取得元はBOATCAST) / `pack.py` 元データのまとめ(選手名は除く)
+- `tenji_boatcast.jsonl.gz` 取得済みのスタート展示(`stt`: コース,艇番,平均ST,展示ST,F,ほか)と一周・まわり足・直線(`oriten`: 艇番,各タイム。項目名は `items`、江戸川は計測なし)。取得中で、随時追加
+- `odds_live.jsonl.gz` 単勝・複勝の締切前オッズ(`key` は 日付_場_R_締切何分前、-8は締切後) / `live_an.py` その集計
 - `results/` 出力結果
 - 作業場所は `/tmp/kyotei_research/` を前提にしている(ファン手帳は `fan/`、Kファイルは `K/`、データ作成先は `Y/K/`)。
