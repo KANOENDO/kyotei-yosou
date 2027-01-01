@@ -1,4 +1,4 @@
-# 単勝・複勝オッズの締切直前の記録(2027-01-02〜15、1日3回)。1回につき無作為に最大24レース、締切3分前・1分前・締切後に公式oddstfとodds3tを1件ずつ取得
+# 単勝・複勝オッズの締切直前の記録(2027-01-02〜15、1日3回)。1回につき無作為に最大24レース、締切3分前・1分前・締切後に公式oddstf・odds3t・odds2tfを1件ずつ取得
 # 使い方: python3 research/live_rec.py [記録する秒数=6700]
 # ── 判定方法(記録を始める前に固定。後から変えない) ──
 #  確率: 本番モデル(data/model_v2_live.json)の展示込みの値。記録期間が終わってから計算し、重みは変えない
@@ -11,12 +11,17 @@
 #  参考として並べるもの(2027-01-02 02:00、記録を始める前に固定。主な結果は上のまま変えない):
 #   余裕を上げた場合 = 確率×オッズ>=1.2 / 本命に限らず確率20%以上の全艇で 確率×オッズ>=1.2(単勝のみ) / 1点1,000円買って単勝の売上が3万円と仮定しオッズが下がった場合
 #  記録: '3t' = 3連単オッズ120通り(1-2-3,1-2-4,…の辞書順)。欠場などで120通りそろわない時は null
+# ── 追加の判定: 2連複(2027-01-02、2連複オッズの記録を始める前に固定) ──
+#  確率: 同じ時点の3連単オッズから逆算した値。選び方: 確率10%以上かつ 確率×オッズ>=1 の組を全部100円。主な結果は「1分前」で選び公式払戻で計算した回収率。見方は上と同じ
+#  参考: 確率×オッズ>=1.2 の場合 / 2連単(確率5%以上かつ 確率×オッズ>=1)
+#  記録: '2f' = 2連複15通り(Q2の順)、'2t' = 2連単30通り(E2の順)。欠場などで数字でない組は null
 import sys,os,re,json,time,random,datetime
 H=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H+'/../tools')
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from predict_v2 import get,parse_racelist,parse_odds
 from itertools import permutations
+E2=[(c,[x for x in range(1,7) if x!=c][r]) for r in range(5) for c in range(1,7)];Q2=[(c,r+2) for r in range(5) for c in range(1,r+2)]
 T3=['-'.join(t) for t in permutations('123456',3)]
 J=datetime.timezone(datetime.timedelta(hours=9));now=datetime.datetime.now(J);ymd=now.strftime('%Y%m%d')
 end=time.time()+(int(sys.argv[1]) if len(sys.argv)>1 else 6700);O=f'{H}/live/{now:%Y%m%d_%H%M}.jsonl';L=Lock()
@@ -42,6 +47,10 @@ def f(q):
     try:
         t,u=parse_odds(get('odds3t',r,v,ymd));x['3t取得']=datetime.datetime.now(J).strftime('%H:%M:%S');x['3t更新']=u;x['3t']=[t[k] for k in T3] if t and all(t.get(k) for k in T3) else None
     except Exception as e3:print('3連単失敗',v,r,m,repr(e3)[:80],flush=True);x['3t']=None
+    try:
+        h=get('odds2tf',r,v,ymd);o=re.findall(r'class="oddsPoint[^"]*">([^<]*)<',h);o=[float(z) if re.fullmatch(r'\d+(\.\d+)?',z.strip()) else None for z in o]
+        x['2取得']=datetime.datetime.now(J).strftime('%H:%M:%S');x['2t'],x['2f']=(o[:30],o[30:]) if len(o)==45 else (None,None)
+    except Exception as e4:print('2連失敗',v,r,m,repr(e4)[:80],flush=True);x['2t']=x['2f']=None
     with L:open(O,'a').write(json.dumps(x,ensure_ascii=False)+'\n')
 with ThreadPoolExecutor(3) as e:
     for q in Q:time.sleep(max(0,q[0]-time.time()));e.submit(f,q)
