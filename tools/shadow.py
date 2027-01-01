@@ -6,6 +6,10 @@
   WINEV : WIN のうち「確率50%以上」かつ「確率 × 単勝オッズが1以上」のときだけ
   PLC   : 複勝で、2着以内の確率が最も高い艇を1点100円(毎レース)
   PLCEV : PLC のうち「確率70%以上」かつ「確率 × 複勝オッズの下限が1以上」のときだけ
+  WINEV12 : WINEV のうち「確率 × 単勝オッズ」が1.2以上のときだけ(2027-01-02 から)
+  PLCEV12 : PLCEV のうち「確率 × 複勝オッズの下限」が1.2以上のときだけ(2027-01-02 から)
+  OLD   : 一周タイム等の補正を使わない従来モデルで、本番と同じ買い方をした場合(2027-01-02 から)
+  ※ 2027-01-02 から、OLD 以外の確率は一周タイム等の補正込み(掲載済みのときだけ)
   ※ 単勝・複勝の買い目は「単勝 1(100)」「複勝 1(100)」と書く。オッズは締切約12分前のもので、締切までに大きく動くことがある
 記録先: data/shadow_log.csv(predict_v2.py final --apply が自動で追記する。見送りも1行残す)
 使い方: python3 tools/shadow.py verify YYYYMMDD   … 公式Kファイルから結果・払戻を転記し、本番ルールと同じレースで比べる
@@ -16,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG = os.path.join(ROOT, 'data', 'shadow_log.csv')
 HEAD = ['日付', '場', 'R', 'ルール', '買い目', '購入額', 'オッズ', '展示込み', 'オッズ取得時刻', '結果着順', '払戻額']
 MIN_P, STAKE = 0.10, 100
-TF = ('WIN', 'WINEV', 'PLC', 'PLCEV')
+TF = ('WIN', 'WINEV', 'WINEV12', 'PLC', 'PLCEV', 'PLCEV12')
 
 def rules(top, odds):
     p10 = [(k, p, odds[k]) for k, p in top if p >= MIN_P and odds.get(k)]
@@ -36,8 +40,8 @@ def parse_tf(h):
 def rules_tf(p1, p12, tf):
     """→ {ルール: [(艇, 確率, オッズ)]}。最有力艇のオッズが無い(0を含む)券種は記録しない"""
     out = {}; w = max(p1, key=p1.get); q = max(p12, key=p12.get); a = tf['win'].get(w); b = tf['plc'].get(q)
-    if a: out['WIN'] = [(w, p1[w], a)]; out['WINEV'] = out['WIN'] if p1[w] >= 0.5 and p1[w] * a >= 1 else []
-    if b and b[0]: out['PLC'] = [(q, p12[q], f'{b[0]}-{b[1]}')]; out['PLCEV'] = out['PLC'] if p12[q] >= 0.7 and p12[q] * b[0] >= 1 else []
+    if a: out['WIN'] = [(w, p1[w], a)]; out['WINEV'] = out['WIN'] if p1[w] >= 0.5 and p1[w] * a >= 1 else []; out['WINEV12'] = out['WINEV'] if p1[w] * a >= 1.2 else []
+    if b and b[0]: out['PLC'] = [(q, p12[q], f'{b[0]}-{b[1]}')]; out['PLCEV'] = out['PLC'] if p12[q] >= 0.7 and p12[q] * b[0] >= 1 else []; out['PLCEV12'] = out['PLCEV'] if p12[q] * b[0] >= 1.2 else []
     return out
 
 def record_tf(date, venue, r, p1, p12, tf, full, now):
@@ -70,7 +74,7 @@ def save(rows):
     with open(LOG, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.DictWriter(f, fieldnames=HEAD, lineterminator='\n'); w.writeheader(); w.writerows(rows)
 
-def record(date, venue, r, top, odds, full, now):
+def record(date, venue, r, top, odds, full, now, old=None):
     """同じレース・ルールの行があれば置き換える。オッズが無いレースは記録しない(比較の対象外)"""
     if not odds: return '比較用ルール: 記録なし(オッズ取得不可)'
     rows = [x for x in load() if (x['日付'], x['場'], x['R']) != (date, venue, str(r)) or x['ルール'] in TF]; out = []
@@ -79,6 +83,11 @@ def record(date, venue, r, top, odds, full, now):
         rows.append(dict(zip(HEAD, [date, venue, str(r), name, bet, str(STAKE * len(picks)),
                                     '/'.join(str(o) for _, _, o in picks), 'はい' if full else 'いいえ', now, '', ''])))
         out.append(f'{name} {bet}')
+    if old is not None:   # old: 従来モデルの買い目 [[買い目, 確率, オッズ, 金額]]
+        bet = '/'.join(f'{k}({m})' for k, _, _, m in old) or '見送り'
+        rows.append(dict(zip(HEAD, [date, venue, str(r), 'OLD', bet, str(sum(m for *_, m in old)),
+                                    '/'.join(str(o) for _, _, o, _ in old), 'はい' if full else 'いいえ', now, '', ''])))
+        out.append(f'OLD {bet}')
     save(rows); return '比較用ルール(本番の買い目ではない): ' + ' | '.join(out)
 
 def line(name, rs, races):
@@ -95,9 +104,9 @@ def table(title, sh):
         main = [x for x in csv.DictReader(f) if (x['日付'], x['場'], x['R']) in keys]
     print('| ルール | 対象R | 購入R | 的中率 | 購入額 | 払戻額 | 回収率 |\n|---|---|---|---|---|---|---|')
     print(line('本番', main, len(keys)))
-    for n in ('P10', 'P10EV') + TF:
+    for n in ('OLD', 'P10', 'P10EV') + TF:
         rs = [x for x in done if x['ルール'] == n]
-        if rs: print(line({'WIN': 'WIN(単勝)', 'PLC': 'PLC(複勝)'}.get(n, n), rs, len(rs)))
+        if rs: print(line({'WIN': 'WIN(単勝)', 'PLC': 'PLC(複勝)', 'OLD': 'OLD(従来モデル)'}.get(n, n), rs, len(rs)))
 
 def verify(ymd):
     from verify import official, JCD

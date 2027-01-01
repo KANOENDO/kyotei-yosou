@@ -112,8 +112,9 @@ def fit(samples, l2=0.01, iters=400, lr=0.05):
         W += lr * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
     return W
 
-def trifecta_probs(X, W):
-    n = len(X); s = [X @ W[k] for k in range(3)]; P = {}
+def trifecta_probs(X, W, add=None):
+    """add: 段階ごとの加点(3×艇数)。一周タイム等の補正に使う"""
+    n = len(X); s = [X @ W[k] + (np.array(add[k]) if add is not None else 0) for k in range(3)]; P = {}
     for a, b, c in itertools.permutations(range(n), 3):
         pa = softmax(s[0])[a]
         r1 = [i for i in range(n) if i != a]; pb = softmax(s[1][r1])[r1.index(b)]

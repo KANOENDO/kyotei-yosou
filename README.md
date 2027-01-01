@@ -56,6 +56,8 @@ python3 tools/verify.py YYYYMMDD                  # 前日の検証（結果・�
 python3 tools/shadow.py verify YYYYMMDD           # 比較用ルールの検証（本番と同じレースで比較）
 ```
 
+2027-01-02 から、`final` は一周（半周）・まわり足・直線タイムも使います（`tools/tenji.py`・重みは `data/tenji_weights.json`）。未掲載の項目は使わず、どれも無ければ従来の計算になります。従来モデルで買った場合の結果は、比較用ルール `OLD` として `data/shadow_log.csv` に残ります。単勝・複勝は、確率×オッズが1.2以上のときだけの `WINEV12`・`PLCEV12` も記録します（本番の買い目ではありません）。
+
 ファン手帳の展開に `lhafile`、モデルに `numpy` が必要です（`pip install lhafile numpy`）。Discord 通知を使う場合は環境変数 `DISCORD_WEBHOOK_URL` を設定してください。
 
 ## 注意

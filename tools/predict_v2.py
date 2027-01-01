@@ -16,6 +16,7 @@ import sys, os, re, csv, json, math, subprocess, datetime, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from model_v2 import Data, FEATS, softmax, trifecta_probs, BASE
 import numpy as np
+import tenji
 ROOT = os.path.dirname(HERE)
 VENUE = {'24': '大村', '18': '徳山', '19': '下関'}
 URL = 'https://www.boatrace.jp/owpc/pc/race/{}?rno={}&jcd={}&hd={}'
@@ -74,8 +75,9 @@ def parse_odds(h):
 def model():
     return Data(), json.load(open(os.path.join(BASE, 'model_v2_live.json'), encoding='utf-8'))
 
-def probs(D, M, ymd, jcd, boats, before=None):
-    """boats: racelist の艇。before があり全艇の展示タイムが取れていれば全特徴量、無ければ朝用の重み。"""
+def probs(D, M, ymd, jcd, boats, before=None, tz=None):
+    """boats: racelist の艇。before があり全艇の展示タイムが取れていれば全特徴量、無ければ朝用の重み。
+    tz: 一周・まわり足・直線タイム(tools/tenji.py)。展示込みのときだけ、掲載済みの項目で補正する。"""
     full = bool(before) and all(b['枠'] in before['展示'] for b in boats)
     cs = before['コース'] if before and len(before['コース']) == len(boats) else {}
     bs = [{'登番': b['登番'], 'コース': cs.get(b['枠'], b['枠']), 'モーター': b['モーター'],
@@ -83,7 +85,8 @@ def probs(D, M, ymd, jcd, boats, before=None):
     X = D.features(ymd, jcd, bs, (before or {}).get('風速') or 0 if full else 0, (before or {}).get('波') or 0 if full else 0)
     if full: W = np.array(M['W_final'])
     else: X = X[:, M['cols_morning']]; W = np.array(M['W_morning'])
-    P = trifecta_probs(X, W); wk = [b['枠'] for b in boats]
+    wk = [b['枠'] for b in boats]; add, used = tenji.adjust(tz, wk) if full else (None, [])
+    P = trifecta_probs(X, W, add)
     tri = {f'{wk[a]}-{wk[b]}-{wk[c]}': float(p) for (a, b, c), p in P.items()}
     p1 = {w: 0.0 for w in wk}
     for k, p in tri.items(): p1[int(k[0])] += p
@@ -92,7 +95,7 @@ def probs(D, M, ymd, jcd, boats, before=None):
         if int(k[0]) == hon: p2[int(k[2])] = p2.get(int(k[2]), 0) + p
     tai = max(p2, key=p2.get)
     conf = '高' if p1[hon] >= 0.65 else '中' if p1[hon] >= 0.45 else '低'
-    return {'p1': {str(w): round(p1[w], 4) for w in wk}, '本命': hon, '対抗': tai, '自信度': conf, '展示込み': full,
+    return {'p1': {str(w): round(p1[w], 4) for w in wk}, '本命': hon, '対抗': tai, '自信度': conf, '展示込み': full, '一周等': used,
             'コース': {str(b['枠']): cs.get(b['枠'], b['枠']) for b in boats},
             '複勝率': {str(w): round(sum(p for k, p in tri.items() if str(w) in (k[0], k[2])), 4) for w in wk},
             'top': sorted(tri.items(), key=lambda x: -x[1])[:20]}
@@ -165,21 +168,26 @@ def final(ymd, r, apply, out):
         t = datetime.datetime.utcnow() + datetime.timedelta(hours=9); return hh * 60 + mm - (t.hour * 60 + t.minute)
     while not (be and len(be['展示']) >= len(boats)) and 6 < left() <= 20:
         time.sleep(45); bh = get('beforeinfo', r, jcd, ymd); be = parse_before(bh) if bh else None
-    pr = probs(D, M, ymd, jcd, boats, be)
+    try: tz = tenji.fetch(ymd, jcd, r)
+    except Exception: tz = None
+    old = probs(D, M, ymd, jcd, boats, be)   # 補正なし(2027-01-01 までのモデル)。比較用ルール OLD に使う
+    try: pr = probs(D, M, ymd, jcd, boats, be, tz)
+    except Exception as e: pr = old; print(f'- 一周タイム等: 補正の計算に失敗したため使わない({e})')
     odds, upd = parse_odds(get('odds3t', r, jcd, ymd))
     now = (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).strftime('%H:%M')
     if odds:
         od = os.path.join(out, 'odds'); os.makedirs(od, exist_ok=True)
         json.dump({'date': pj['date'], 'jcd': jcd, 'r': r, '取得時刻': now, 'オッズ更新時間': upd, 'odds': odds,
-                   'p1_final': pr['p1'], 'top': [[k, round(p, 4)] for k, p in pr['top']], '展示込み': pr['展示込み']},
+                   'p1_final': pr['p1'], 'top': [[k, round(p, 4)] for k, p in pr['top']], '展示込み': pr['展示込み'],
+                   '一周等': {'使用': pr['一周等'], '取得': tz}, 'p1_old': old['p1'], 'top_old': [[k, round(p, 4)] for k, p in old['top']]},
                   open(os.path.join(od, f'{ymd}_{jcd}_{r:02d}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     top_all = list(pr['top'])
     am = f"{x['本命']}-{x['対抗']}"; fm = f"{pr['本命']}-{pr['対抗']}"; reason = ''
     if not pr['展示込み']: fm = am; pr['本命'], pr['対抗'] = x['本命'], x['対抗']   # 展示が無ければ朝の予想のまま(修正根拠なし)
     elif fm != am:
         ch = [f"{w}号艇 展示{be['展示'][int(w)]:.2f}・{pr['コース'][w]}コース 1着確率{x['p1'][w]:.0%}→{pr['p1'][w]:.0%}" for w in sorted({am[0], fm[0], am[2], fm[2]})]
-        reason = '展示タイム・進入・風波を反映した再計算: ' + ' / '.join(ch)
-    picks = choose(pr['top'], odds) if odds else []
+        reason = '展示タイム・進入・風波' + ('・一周タイム等' if pr['一周等'] else '') + 'を反映した再計算: ' + ' / '.join(ch)
+    picks = choose(pr['top'], odds) if odds else []; oldp = choose(old['top'], odds) if odds else []
     amt = sum(p[3] for p in picks)
     if not odds: bet = '購入なし(オッズ取得不可)'
     elif not picks: bet = '購入なし(取りガミ基準を満たす買い目なし)'
@@ -191,6 +199,8 @@ def final(ymd, r, apply, out):
               + ' / スタート展示 ' + (' '.join(f"{c}コース{w}号艇({be['ST'].get(w, '')})" for w, c in sorted(be['コース'].items(), key=lambda z: z[1])) or '未掲載')
               + f" / {be['気象']}")
     else: print('- 直前情報: 展示タイム未掲載(直前情報は未反映)' + (f" / {be['気象']}" if be else ''))
+    print('- 一周タイム等: ' + ('反映(' + '・'.join(pr['一周等']) + ') ' + ' '.join(f"{w}:{'/'.join('-' if z is None else f'{z:.2f}' for z in v)}" for w, v in sorted(tz['タイム'].items()))
+          if pr['一周等'] else '未掲載または展示なしのため使わない(従来の計算)'))
     print('- 1着確率(最終): ' + ' '.join(f"{w}:{p:.0%}" for w, p in pr['p1'].items()) + ('' if pr['展示込み'] else '(朝と同じ計算)'))
     print(f"- オッズ取得時刻: {now}(公式ページ記載のオッズ更新時間 {upd})" if odds else '- オッズ: 取得不可')
     if picks:
@@ -201,7 +211,7 @@ def final(ymd, r, apply, out):
     print(f"- ログ: 買い目「{bet}」 購入額 {amt} 最終予想 {fm}")
     if apply:
         import shadow
-        try: print('- ' + shadow.record(pj['date'], pj['venue'], r, top_all, odds, pr['展示込み'], now))
+        try: print('- ' + shadow.record(pj['date'], pj['venue'], r, top_all, odds, pr['展示込み'], now, oldp))
         except Exception as e: print(f'- 比較用ルール: 記録失敗({e})')   # 比較用の失敗で本番の確定を止めない
         p = os.path.join(ROOT, 'kyotei_log.csv'); rows = list(csv.reader(open(p, encoding='utf-8-sig'))); hit = False
         for row in rows:
