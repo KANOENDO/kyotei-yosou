@@ -171,7 +171,7 @@ def final(ymd, r, apply, out):
     if odds:
         od = os.path.join(out, 'odds'); os.makedirs(od, exist_ok=True)
         json.dump({'date': pj['date'], 'jcd': jcd, 'r': r, '取得時刻': now, 'オッズ更新時間': upd, 'odds': odds,
-                   'p1_final': pr['p1'], '展示込み': pr['展示込み']},
+                   'p1_final': pr['p1'], 'top': [[k, round(p, 4)] for k, p in pr['top']], '展示込み': pr['展示込み']},
                   open(os.path.join(od, f'{ymd}_{jcd}_{r:02d}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     top_all = list(pr['top'])
     am = f"{x['本命']}-{x['対抗']}"; fm = f"{pr['本命']}-{pr['対抗']}"; reason = ''

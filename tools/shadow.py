@@ -114,6 +114,9 @@ def verify(ymd):
         x['払戻額'] = str(sum(got[1] * int(m) // 100 for k, m in re.findall(r'(\d-\d-\d)\((\d+)\)', x['買い目']) if k == got[0]))
     if rows: save(rows)
     table('前日', [x for x in rows if x['日付'] == date]); table('累計', rows)
+    try:   # 確定時と締切時のオッズのずれ。失敗しても検証は続ける
+        import odds_drift; odds_drift.main(ymd)
+    except Exception as e: print(f'オッズのずれ: 集計失敗({e})')
 
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
