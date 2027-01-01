@@ -7,6 +7,8 @@
   python3 tools/predict_v2.py final YYYYMMDD R [--apply] [--out DIR]
       直前情報(展示タイム・スタート展示の進入・風・波)とオッズを取得し、展示込みで再計算して最終予想と買い目を出す。
       オッズ120通りを data/odds/ に保存。展示タイムが未掲載なら締切6分前まで待って取り直す。--apply で kyotei_log.csv の該当行(買い目・購入額・最終予想・変更理由)を更新。
+  python3 tools/predict_v2.py wait YYYYMMDD R [--before 12]
+      締切の指定分前まで待つ。1回の呼び出しは最大9分。まだなら「WAIT 残りN分」、時刻になったら「READY」と表示する。
 自信度: 本命の1着確率 高(≥65%)・中(≥45%)・低。買い目: 3連単の確率上位から、各点「オッズ×金額≧1,500円」を満たす最大6点・合計1,000円。
 オッズは買い目の金額調整(取りガミ回避)にだけ使い、予想(確率)には使わない。
 """
@@ -170,6 +172,7 @@ def final(ymd, r, apply, out):
         json.dump({'date': pj['date'], 'jcd': jcd, 'r': r, '取得時刻': now, 'オッズ更新時間': upd, 'odds': odds,
                    'p1_final': pr['p1'], '展示込み': pr['展示込み']},
                   open(os.path.join(od, f'{ymd}_{jcd}_{r:02d}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    top_all = list(pr['top'])
     am = f"{x['本命']}-{x['対抗']}"; fm = f"{pr['本命']}-{pr['対抗']}"; reason = ''
     if not pr['展示込み']: fm = am; pr['本命'], pr['対抗'] = x['本命'], x['対抗']   # 展示が無ければ朝の予想のまま(修正根拠なし)
     elif fm != am:
@@ -196,6 +199,9 @@ def final(ymd, r, apply, out):
         print(f"\n- 確率上位で見送った目(取りガミ基準 オッズ×金額≧1,500円 と予算の都合): {' '.join(skip) if skip else 'なし'}")
     print(f"- ログ: 買い目「{bet}」 購入額 {amt} 最終予想 {fm}")
     if apply:
+        import shadow
+        try: print('- ' + shadow.record(pj['date'], pj['venue'], r, top_all, odds, pr['展示込み'], now))
+        except Exception as e: print(f'- 比較用ルール: 記録失敗({e})')   # 比較用の失敗で本番の確定を止めない
         p = os.path.join(ROOT, 'kyotei_log.csv'); rows = list(csv.reader(open(p, encoding='utf-8-sig'))); hit = False
         for row in rows:
             if row and row[0] == pj['date'] and row[1] == pj['venue'] and row[2] == str(r) and (row[5].startswith('仮') or row[5].startswith('未確定')):
@@ -204,7 +210,17 @@ def final(ymd, r, apply, out):
             with open(p, 'w', newline='', encoding='utf-8-sig') as f: csv.writer(f, lineterminator='\n').writerows(rows)
         print('- kyotei_log.csv: ' + ('更新済み' if hit else '該当する未確定行なし(更新せず)'))
 
+def wait(ymd, r, before, out, cap=540):
+    pj = json.load(open(os.path.join(out, f'pred_{ymd}.json'), encoding='utf-8'))
+    d = [q for q in pj['races'] if q['r'] == r][0]['deadline']
+    jst = datetime.timezone(datetime.timedelta(hours=9))
+    due = datetime.datetime(int(ymd[:4]), int(ymd[4:6]), int(ymd[6:]), int(d[:2]), int(d[3:]), tzinfo=jst) - datetime.timedelta(minutes=before)
+    sec = lambda: (due - datetime.datetime.now(jst)).total_seconds()
+    time.sleep(max(0, min(cap, sec())))
+    print(f'READY {r}R 締切{d}' if sec() <= 0 else f'WAIT 残り{math.ceil(sec() / 60)}分({r}R 締切{d})')
+
 if __name__ == '__main__':
     a = sys.argv; out = a[a.index('--out') + 1] if '--out' in a else BASE
     if a[1] == 'morning': morning(a[2], a[3], out)
     elif a[1] == 'final': final(a[2], int(a[3]), '--apply' in a, out)
+    elif a[1] == 'wait': wait(a[2], int(a[3]), int(a[a.index('--before') + 1]) if '--before' in a else 12, out)
