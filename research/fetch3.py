@@ -3,7 +3,7 @@ import sys,os,json,pickle,random,time,glob,re
 sys.path.insert(0,'/home/user/kyotei-yosou/tools')
 from concurrent.futures import ThreadPoolExecutor
 from predict_v2 import get
-W='/tmp/kyotei_research/';L=W+'list3.json'
+W='/tmp/claude-0/s/269124381309/scratchpad/exp/';L=W+'list3.json'
 if not os.path.exists(L):
     K=[k for f in sorted(glob.glob(W+'wf_2026*.pkl')) for k in pickle.load(open(f,'rb'))[0]]+[k for f in sorted(glob.glob(W+'new_*.pkl')) for k in pickle.load(open(f,'rb'))[0] if k[0]>='20261118']
     random.Random(3).shuffle(K);json.dump(K[:4000],open(L,'w'))
