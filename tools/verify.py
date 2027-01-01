@@ -67,4 +67,4 @@ def main():
     v2 = stats([r for r in allr if r[0] >= '2026-11-14'])
     if v2: show('モデルv2切替後(2026-11-14〜)', v2)
 
-main()
+if __name__ == '__main__': main()
